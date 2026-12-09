@@ -76,6 +76,12 @@ resource "aws_apigatewayv2_stage" "prod" {
   name        = "$default"
   auto_deploy = true
 
+  # Protección adicional contra ráfagas directamente en API Gateway
+  default_route_settings {
+    throttling_burst_limit = 100
+    throttling_rate_limit  = 50
+  }
+
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.apigw_logs.arn
     format          = jsonencode({
