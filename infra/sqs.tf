@@ -8,6 +8,7 @@
 resource "aws_sqs_queue" "dlq" {
   name                      = "${var.project_name}-notifications-dlq"
   message_retention_seconds = 1209600 # 14 días para auditar mensajes no entregados
+  sqs_managed_sse_enabled   = true
 
   tags = {
     Name = "${var.project_name}-notifications-dlq"
@@ -22,7 +23,8 @@ resource "aws_sqs_queue" "main" {
   delay_seconds              = 0
   max_message_size           = 262144 # 256 KB
   message_retention_seconds  = 86400  # 1 día
-  visibility_timeout_seconds  = 60     # Ventana para que LambdaNotificaciones procese antes de reintentar
+  visibility_timeout_seconds = 60     # Ventana para que LambdaNotificaciones procese antes de reintentar
+  sqs_managed_sse_enabled    = true
 
   # Política de reintento: Si falla 3 veces regresa a la DLQ
   redrive_policy = jsonencode({
