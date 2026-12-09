@@ -45,10 +45,6 @@ IAC/
 │   ├── terraform-ci.yml          # Validación Terraform, análisis Checkov y costos Infracost (PRs)
 │   ├── terraform-deploy.yml      # Despliegue automático en AWS vía OIDC (rama development)
 │   └── terraform-destroy.yml     # Destrucción controlada con confirmación manual ("DESTROY")
-├── docs/
-│   ├── diagrama_original_aws.png               # Diagrama de arquitectura AWS
-│   ├── iam-oidc-least-privilege-policy.json    # Política IAM de mínimo privilegio para OIDC
-│   └── Guia_Estudio_Codigo_Touring_Driver_Detallada.docx
 ├── infra/                        # Infraestructura como Código en Terraform
 │   ├── provider.tf               # Proveedor AWS (~> 5.40, us-east-2 + alias us-east-1 para WAF)
 │   ├── backend.tf                # Backend remoto S3 (lab09/dev/terraform.tfstate)
@@ -72,7 +68,6 @@ IAC/
 │   ├── web/                      # Frontend React + Vite + Nginx (Dockerfile)
 │   └── backend/                  # API REST Node.js + Express + SQLite/Postgres + handlers Lambda
 ├── docker-compose.yml            # Entorno local multicontenedor (Web + API)
-├── Informe_Arquitectura_Touring_Driver.docx
 └── README.md
 ```
 
@@ -88,7 +83,7 @@ IAC/
 ### Autenticación, API y Roles
 * **Amazon Cognito (`cognito.tf`):** Administra usuarios, políticas de contraseña, expiración de tokens de 1 hora y separación en tres grupos: `Students`, `Instructors` y `Admins`.
 * **Amazon API Gateway HTTP API (`apigateway.tf`):** Valida el token JWT de Cognito en el borde antes de invocar cualquier microservicio, aplicando límites de ráfaga (*throttling*) y registro de accesos.
-* **AWS IAM (`lambda.tf`, `rds_proxy.tf`, `docs/`):** Roles específicos por servicio bajo el principio de mínimo privilegio (acceso acotado a SQS, SES, SNS, S3 y Secrets Manager).
+* **AWS IAM (`lambda.tf`, `rds_proxy.tf`):** Roles específicos por servicio bajo el principio de mínimo privilegio (acceso acotado a SQS, SES, SNS, S3 y Secrets Manager).
 
 ### Backend – Lambdas (`lambda.tf`)
 Microservicios serverless desacoplados por dominio:
@@ -117,7 +112,7 @@ Microservicios serverless desacoplados por dominio:
 
 ## Seguridad, Calidad IaC y Ejecución Local
 
-* **Principio de mínimo privilegio:** Roles IAM acotados por servicio y política OIDC específica en [`docs/iam-oidc-least-privilege-policy.json`](docs/iam-oidc-least-privilege-policy.json).
+* **Principio de mínimo privilegio:** Roles IAM acotados por servicio y rol OIDC de despliegue restringido a los recursos del proyecto.
 * **Análisis estático y costos (`.github/workflows/terraform-ci.yml`):** Validación con **Checkov** (167 controles aprobados) y estimación mensual con **Infracost** (**\$138.42 USD/mes** base en `us-east-2`).
 * **Entorno Local (Docker):**
   ```bash
