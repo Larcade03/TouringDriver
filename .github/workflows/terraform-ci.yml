@@ -56,26 +56,29 @@ jobs:
   infracost-estimate:
     name: "Infracost Cost Estimation"
     runs-on: ubuntu-latest
+    env:
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Infracost
-        if: ${{ secrets.INFRACOST_API_KEY != '' }}
+        if: env.INFRACOST_API_KEY != ''
         uses: infracost/actions/setup@v3
         with:
           api-key: ${{ secrets.INFRACOST_API_KEY }}
 
-      - name: Generate Infracost JSON
-        if: ${{ secrets.INFRACOST_API_KEY != '' }}
+      - name: Generate Infracost Breakdown
+        if: env.INFRACOST_API_KEY != ''
         run: |
+          infracost breakdown --path=infra
           infracost breakdown --path=infra \
             --format=json \
             --out-file=/tmp/infracost.json
 
       - name: Post Infracost PR Comment
-        if: ${{ secrets.INFRACOST_API_KEY != '' && github.event_name == 'pull_request' }}
+        if: env.INFRACOST_API_KEY != '' && github.event_name == 'pull_request'
         run: |
           infracost comment github --path=/tmp/infracost.json \
             --repo=$GITHUB_REPOSITORY \
@@ -84,6 +87,6 @@ jobs:
             --behavior=update
 
       - name: Notice if INFRACOST_API_KEY is missing
-        if: ${{ secrets.INFRACOST_API_KEY == '' }}
+        if: env.INFRACOST_API_KEY == ''
         run: |
           echo "INFRACOST_API_KEY no está configurado en Secrets del repositorio. Omitiendo estimación de costos."
