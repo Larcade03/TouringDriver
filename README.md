@@ -1,102 +1,141 @@
 # Plataforma Touring Driver — Sistema Web e Infraestructura como Código (IaC)
 
-Proyecto desarrollado para el curso **Infraestructura como Código (UPAO)**.
-Corresponde a la plataforma de gestión de la Escuela de Conductores **“Touring Driver”**, estructurada en componentes de código de aplicación (`src/`) y definición de infraestructura en la nube (`infra/`).
+## Descripción General del Proyecto
+
+
+Este sistema está diseñado para gestionar reservas de clases prácticas, horarios de instructores, disponibilidad de vehículos, expedientes médicos y simulacros de examen dentro de la Escuela de Conductores **Touring Driver**. Tiene como objetivo  digitalizar y ordenar el control académico y operativo, asegurando una alta disponibilidad, escalabilidad y seguridad.
+
+Los actores principales son:
+
+* **Alumnos (`Students`)** → se registran, consultan horarios disponibles, reservan turnos de práctica, revisan su progreso y rinden simulacros de examen.
+* **Instructores (`Instructors`)** → gestionan su disponibilidad horaria y registran el avance práctico de los alumnos asignados.
+* **Administradores (`Admins`)** → supervisan expedientes médicos, categorías de licencia (`A-I`, `A-IIa`, `A-IIb`, `A-IIIa`), flota vehicular, personal y métricas generales.
+
+---
+
+## Contexto y Problemática
+
+La gestión tradicional utilizada actualmente en la Escuela de Conductores **Touring Driver** presentaba desafíos que limitaban el rendimiento y la confiabilidad del servicio:
+
+* **Gestión manual y turnos cruzados:** Reservas coordinadas sin validar en tiempo real la disponibilidad simultánea de instructor y vehículo.
+* **Falta de seguridad y control de acceso:** Ausencia de autenticación robusta por roles y riesgo sobre expedientes médicos y documentos de identidad.
+* **Notificaciones poco confiables:** Demoras o fallos al enviar correos de confirmación que bloqueaban la experiencia del alumno.
+* **Picos de concurrencia:** Degradación del servicio y saturación de conexiones en temporadas de alta demanda (100–150 usuarios habituales y picos de 200 concurrentes).
+
+---
+
+## Solución Propuesta: Arquitectura en AWS
+
+Se implementó una arquitectura **serverless y modular** sobre AWS (región `us-east-2`) definida como código con **Terraform** y automatizada con **GitHub Actions**.
+
+### Beneficios Clave
+
+* **Escalabilidad:** Uso de **AWS Lambda + API Gateway HTTP API + RDS Proxy** para absorber picos de tráfico sin saturar la base de datos.
+* **Seguridad:** Integración con **Amazon Cognito** (JWT y grupos RBAC), **AWS WAFv2**, subredes privadas e **IAM Roles** con principio de mínimo privilegio.
+* **Disponibilidad:** **Amazon S3 + CloudFront (OAC)** para servir el frontend globalmente por HTTPS y **RDS Multi-AZ (Standby síncrona)** con failover automático menor a 10 minutos.
+* **Observabilidad:** **Amazon CloudWatch** centralizando logs (30 días), VPC Flow Logs y alarmas conectadas a **Amazon SNS**.
+* **Automatización y Desacoplamiento:** **Amazon SQS + DLQ** para procesar notificaciones asíncronas con **Amazon SES** sin bloquear las reservas.
+
+---
+
+## Atributos de Calidad Priorizados
+
+El diseño arquitectónico ayuda a mitigar riesgos críticos en torno a **dos atributos de calidad principales**:
+
+1. **Disponibilidad y Tolerancia a Fallos**
+   - **Riesgo mitigado:** Caída del sistema en horas pico de reserva o pérdida de confirmaciones de matrícula por fallos en el proveedor de correo.
+   - **Mecanismo en AWS:** Operación redundante en dos Zonas de Disponibilidad (`AZ-a` y `AZ-b`) con **RDS Multi-AZ Standby**, 6 funciones **Lambda** aisladas por dominio, **RDS Proxy** para evitar agotamiento de conexiones en PostgreSQL y **SQS + DLQ** con 3 reintentos automáticos.
+2. **Seguridad y Confidencialidad**
+   - **Riesgo mitigado:** Filtración de expedientes médicos, DNI o licencias, así como ataques web (inyección SQL, XSS, fuerza bruta).
+   - **Mecanismo en AWS:** Defensa en profundidad mediante **AWS WAFv2** en el borde, **CloudFront** forzando HTTPS, buckets **S3** privados con **Origin Access Control (OAC)**, validación **JWT** por grupos RBAC en **Cognito/API Gateway**, base de datos en subredes privadas aisladas y cifrado en reposo en S3, RDS, SQS, SNS y Secrets Manager.
 
 ---
 
 ## Estructura del Repositorio
 
-```
+```text
 IAC/
+├── .github/workflows/
+│   ├── terraform-ci.yml          # Validación Terraform, análisis Checkov y costos Infracost (PRs)
+│   ├── terraform-deploy.yml      # Despliegue automático en AWS vía OIDC (rama development)
+│   └── terraform-destroy.yml     # Destrucción controlada con confirmación manual ("DESTROY")
+├── infra/                        # Infraestructura como Código en Terraform
+│   ├── provider.tf               # Proveedor AWS (~> 5.40, us-east-2 + alias us-east-1 para WAF)
+│   ├── backend.tf                # Backend remoto S3 (lab09/dev/terraform.tfstate)
+│   ├── variables.tf              # Variables parametrizables (región, CIDR, ambiente, correo)
+│   ├── outputs.tf                # URLs, endpoints y ARNs de salida
+│   ├── vpc.tf                    # VPC Multi-AZ (6 subredes), NAT Gateway, VPC Endpoint S3 y Flow Logs
+│   ├── waf.tf                    # AWS WAFv2 (Rate limit 100 req/5min + reglas OWASP)
+│   ├── s3.tf                     # Bucket Web privado (OAC) y Bucket Expedientes (AES-256 + versionado)
+│   ├── cloudfront.tf             # CDN HTTPS para SPA React y enrutamiento /api/* hacia API Gateway
+│   ├── cognito.tf                # User Pool, expiración 1h y grupos (Students, Instructors, Admins)
+│   ├── apigateway.tf             # HTTP API con Autorizador JWT, throttling y logs en CloudWatch
+│   ├── lambda.tf                 # 6 Lambdas de negocio (Multi-AZ) + LambdaNotificaciones + Log Groups (30d)
+│   ├── rds.tf                    # RDS PostgreSQL Multi-AZ, respaldos diarios y Secrets Manager
+│   ├── rds_proxy.tf              # RDS Proxy para pooling de conexiones
+│   ├── sqs.tf                    # Cola principal SQS + Dead Letter Queue (3 reintentos) con SSE
+│   ├── ses.tf                    # Identidad de correo transaccional SES
+│   ├── sns.tf                    # Tópico SNS cifrado para alertas al equipo técnico
+│   ├── cloudwatch.tf             # Alarmas (5xx, latencia > 2s, DLQ > 0, CPU RDS >= 80%)
+│   └── terraform.tfvars.example  # Ejemplo de variables para despliegue
 ├── src/
-│   ├── web/                    # Aplicación Frontend en React + Vite + CSS Responsive
-│   │   ├── Dockerfile          # Imagen multi-stage: Node build + Nginx Alpine
-│   │   ├── nginx.conf          # Servidor Nginx para SPA y proxy reverso
-│   │   └── src/                # Código fuente (reservas, expedientes, simulacros, progreso)
-│   └── backend/                # API REST modular en Node.js + Express + SQLite/Postgres
-│       ├── Dockerfile          # Imagen Docker de producción para el backend
-│       ├── handlers/           # Handlers para las 7 Lambdas de AWS (Reservas, Instructor, etc.)
-│       ├── routes/             # Lógica de negocio segmentada
-│       ├── database.js         # Esquema de base de datos con índices de alto rendimiento
-│       └── seed.js             # Semillero con usuarios, expedientes y vehículos de prueba
-├── infra/                      # Infraestructura como Código en Terraform (Arquitectura AWS)
-│   ├── provider.tf             # Proveedor AWS (~> 5.40) y tags globales
-│   ├── variables.tf            # Variables parametrizables
-│   ├── outputs.tf              # Endpoints y salidas de recursos
-│   ├── vpc.tf                  # Red Multi-AZ en 2 Zonas (Az-a y Az-b), NAT y Subnets
-│   ├── waf.tf                  # AWS WAFv2 (Rate limit y protección web)
-│   ├── cognito.tf              # Amazon Cognito User Pool y Grupos de Roles
-│   ├── s3.tf                   # S3 Web SPA y S3 Expedientes de Alumnos
-│   ├── cloudfront.tf           # Amazon CloudFront CDN con enrutamiento SPA
-│   ├── sqs.tf                  # Amazon SQS y SQS Cola de Fallidos (DLQ)
-│   ├── ses.tf                  # Amazon SES Identidad de correo transaccional
-│   ├── sns.tf                  # Amazon SNS Tópico de alertas técnicas
-│   ├── rds.tf                  # Amazon RDS Multi-AZ (Az-a / Az-b) y Secrets Manager
-│   ├── rds_proxy.tf            # Amazon RDS Proxy para pooling de conexiones
-│   ├── lambda.tf               # Las 6 Lambdas de negocio + LambdaNotificaciones (SQS)
-│   ├── apigateway.tf           # Amazon API Gateway HTTP API con Autorizador JWT
-│   ├── cloudwatch.tf           # Amazon CloudWatch Alarms conectadas a SNS
-│   └── terraform.tfvars.example # Valores de ejemplo para despliegue
-├── docker-compose.yml          # Entorno local multicontenedor (Web + API)
-└── .gitignore                  # Exclusiones de Git (node_modules, .terraform, etc.)
+│   ├── web/                      # Frontend React + Vite + Nginx (Dockerfile)
+│   └── backend/                  # API REST Node.js + Express + SQLite/Postgres + handlers Lambda
+├── docker-compose.yml            # Entorno local multicontenedor (Web + API)
+└── README.md
 ```
 
 ---
 
-## 1. Despliegue Local con Docker
+## Arquitectura por Capas
 
-Para levantar toda la solución en entorno de desarrollo local con un solo comando:
+### Frontend y Seguridad Perimetral
+* **Amazon S3 (`s3.tf`):** Almacena los archivos estáticos del frontend (`touring-driver-web-frontend-dev`) y, en un bucket separado con versionado y cifrado AES-256, los expedientes de los alumnos (`touring-driver-student-files-dev`). Ambos buckets bloquean todo acceso público.
+* **Amazon CloudFront (`cloudfront.tf`):** CDN que distribuye el frontend por HTTPS mediante **Origin Access Control (OAC)** y enruta las peticiones `/api/*` hacia API Gateway bajo el mismo dominio.
+* **AWS WAFv2 (`waf.tf`):** Firewall de aplicaciones web en `us-east-1` que aplica *Rate Limiting* (100 peticiones/5 min por IP) y reglas administradas de AWS contra SQL Injection y XSS.
 
-```bash
-docker-compose up --build
-```
+### Autenticación, API y Roles
+* **Amazon Cognito (`cognito.tf`):** Administra usuarios, políticas de contraseña, expiración de tokens de 1 hora y separación en tres grupos: `Students`, `Instructors` y `Admins`.
+* **Amazon API Gateway HTTP API (`apigateway.tf`):** Valida el token JWT de Cognito en el borde antes de invocar cualquier microservicio, aplicando límites de ráfaga (*throttling*) y registro de accesos.
+* **AWS IAM (`lambda.tf`, `rds_proxy.tf`):** Roles específicos por servicio bajo el principio de mínimo privilegio (acceso acotado a SQS, SES, SNS, S3 y Secrets Manager).
 
-- **Frontend**: `http://localhost:80` (servido por Nginx con enrutamiento SPA y proxy a la API)
-- **Backend**: `http://localhost:5000` (API REST con persistencia y endpoints listos)
+### Backend – Lambdas (`lambda.tf`)
+Microservicios serverless desacoplados por dominio:
+* **6 Lambdas de negocio (en subredes privadas `AZ-a` y `AZ-b`):**
+  * `LambdaReservas`: Crea, modifica y cancela turnos de práctica y publica avisos en SQS.
+  * `LambdaInstructor`: Gestiona horarios y disponibilidad de instructores.
+  * `LambdaProgreso`: Registra y consulta el avance práctico de cada alumno.
+  * `LambdaSimulacro`: Administra el banco de preguntas y calificación de simulacros.
+  * `LambdaEstudiante`: Gestiona matrícula, perfil y expedientes en S3.
+  * `LambdaVehiculo`: Controla disponibilidad y estado de la flota vehicular.
+* **1 Lambda asíncrona (fuera de VPC):**
+  * `LambdaNotificaciones`: Consumida desde SQS (`batch_size = 5`) para enviar correos mediante Amazon SES sin consumir tráfico del NAT Gateway.
 
----
+### Mensajería Asíncrona (`sqs.tf`, `sns.tf`, `ses.tf`)
+* **Amazon SQS + DLQ:** Desacopla las reservas del envío de correos con cifrado SSE; si un aviso falla 3 veces, pasa automáticamente a la **Dead Letter Queue (DLQ)** con retención de 14 días.
+* **Amazon SES y SNS:** SES envía las confirmaciones transaccionales a los alumnos y SNS notifica alertas técnicas al equipo de soporte.
 
-## 2. Aprovisionamiento de Infraestructura en AWS con Terraform
+### Persistencia de Datos (`rds.tf`, `rds_proxy.tf`)
+* **Amazon RDS PostgreSQL Multi-AZ:** Base de datos relacional (`db.t4g.medium`, `gp3` cifrado) con instancia primaria en `AZ-a` y réplica **Standby síncrona** en `AZ-b`, respaldos diarios automáticos (2:00–4:00 a.m. UTC-5) y credenciales gestionadas en **AWS Secrets Manager**.
+* **Amazon RDS Proxy:** Agrupa y reutiliza conexiones desde las 6 Lambdas hacia PostgreSQL, evitando saturación ante picos de concurrencia.
 
-1. Acceder al directorio de infraestructura:
-   ```bash
-   cd infra
-   ```
-
-2. Inicializar los proveedores de Terraform:
-   ```bash
-   terraform init
-   ```
-
-3. Validar la sintaxis y coherencia de las referencias:
-   ```bash
-   terraform validate
-   ```
-
-4. Previsualizar los recursos que se crearán:
-   ```bash
-   terraform plan
-   ```
-
-5. Aprovisionar los servicios en AWS:
-   ```bash
-   terraform apply
-   ```
+### Monitoreo y Auditoría (`cloudwatch.tf`, `vpc.tf`)
+* **Amazon CloudWatch:** Centraliza logs de API Gateway y Lambdas (retención de 30 días), **VPC Flow Logs** (14 días) y 4 alarmas automáticas (errores 5XX, latencia > 2 s, mensajes en DLQ y CPU de RDS ≥ 80%) conectadas a SNS.
 
 ---
 
-## 3. Matriz de Requerimientos No Funcionales (RNF)
+## Seguridad, Calidad IaC y Ejecución Local
 
-| Código | Requerimiento de Negocio / Calidad | Componente AWS Implementado |
-| :--- | :--- | :--- |
-| **RNF-01 / RNF-02** | 99.9% de disponibilidad y conmutación en menos de 10 min | Amazon RDS Multi-AZ (`rds.tf`) |
-| **RNF-03 / RNF-04** | Respaldo diario de base de datos entre 2:00 a.m. y 4:00 a.m. | Parámetro `backup_window` en `rds.tf` |
-| **RNF-05** | Avisos que fallan no demoran la reserva ni se pierden | Amazon SQS + DLQ con 3 reintentos (`sqs.tf`) |
-| **RNF-06** | Conexiones de base de datos reutilizadas y protegidas | Amazon RDS Proxy (`rds_proxy.tf`) |
-| **RNF-07 / RNF-08** | Soporte de 150 concurrentes y picos de 200 sin degradación | API Gateway + Lambdas Serverless (`apigateway.tf`, `lambda.tf`) |
-| **RNF-09** | Tiempos de respuesta menores a 2 segundos | Amazon CloudFront CDN + CloudWatch Alarm (`cloudfront.tf`, `cloudwatch.tf`) |
-| **RNF-10 / RNF-16** | Cifrado de expedientes médicos y documentos de identidad | Amazon S3 con cifrado SSE-S3 (`s3.tf`) |
-| **RNF-13 / RNF-14** | Acceso autenticado y roles de alumnos, instructores y directores | Amazon Cognito User Pool & Groups (`cognito.tf`) |
-| **RNF-15** | Protección contra tráfico malicioso y ataques de fuerza bruta | AWS WAFv2 con Rate Limiting (`waf.tf`) |
-| **RNF-17** | Notificación en menos de 5 minutos ante cualquier fallo crítico | CloudWatch Alarms + Amazon SNS (`cloudwatch.tf`, `sns.tf`) |
+* **Principio de mínimo privilegio:** Roles IAM acotados por servicio y rol OIDC de despliegue restringido a los recursos del proyecto.
+* **Análisis estático y costos (`.github/workflows/terraform-ci.yml`):** Validación con **Checkov** (167 controles aprobados) y estimación mensual con **Infracost** (**\$138.42 USD/mes** base en `us-east-2`).
+* **Entorno Local (Docker):**
+  ```bash
+  docker-compose up --build
+  ```
+  * Frontend: `http://localhost:80` | Backend: `http://localhost:5000`
+* **Validación Terraform Local:**
+  ```bash
+  cd infra
+  terraform init -backend=false
+  terraform validate
+  ```

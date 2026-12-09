@@ -23,6 +23,16 @@ resource "aws_s3_bucket_public_access_block" "web" {
   restrict_public_buckets = true
 }
 
+resource "aws_s3_bucket_server_side_encryption_configuration" "web" {
+  bucket = aws_s3_bucket.web.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
 # 2. Bucket S3 Privado para Documentos y Expedientes de Alumnos (Mejora #2 del Informe)
 resource "aws_s3_bucket" "documents" {
   bucket        = "${var.project_name}-student-files-${var.environment}"

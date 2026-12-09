@@ -6,7 +6,8 @@
 
 # Tópico SNS para alertas de monitoreo y avisos
 resource "aws_sns_topic" "alerts" {
-  name = "${var.project_name}-tech-alerts-${var.environment}"
+  name              = "${var.project_name}-tech-alerts-${var.environment}"
+  kms_master_key_id = "alias/aws/sns"
 
   tags = {
     Name = "${var.project_name}-tech-alerts"

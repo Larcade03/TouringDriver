@@ -82,8 +82,10 @@ resource "aws_db_instance" "rds_multi_az" {
   backup_retention_period = 7 # Guardar copias 7 días
   maintenance_window      = "Sun:09:00-Sun:10:00"
 
-  skip_final_snapshot = true
-  deletion_protection = false
+  skip_final_snapshot                 = var.environment != "prod"
+  deletion_protection                 = var.environment == "prod"
+  iam_database_authentication_enabled = true
+  performance_insights_enabled        = true
 
   tags = {
     Name        = "${var.project_name}-rds-multi-az"

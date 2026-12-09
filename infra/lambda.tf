@@ -244,6 +244,7 @@ resource "aws_lambda_function" "lambda_vehiculo" {
 # ----------------------------------------------------
 # 2. LAMBDA NOTIFICACIONES (Triggered by Amazon SQS)
 # ----------------------------------------------------
+# No requiere vpc_config porque solo consume SQS y envía correos por SES (sin acceso a RDS)
 resource "aws_lambda_function" "lambda_notificaciones" {
   function_name    = "LambdaNotificaciones"
   runtime          = "nodejs22.x"
@@ -254,11 +255,6 @@ resource "aws_lambda_function" "lambda_notificaciones" {
   timeout          = 30
   memory_size      = 256
 
-  vpc_config {
-    subnet_ids         = aws_subnet.private_app[*].id
-    security_group_ids = [aws_security_group.lambda_sg.id]
-  }
-
   tags = { Component = "LambdaNotificaciones" }
 }
 
@@ -268,4 +264,26 @@ resource "aws_lambda_event_source_mapping" "sqs_trigger" {
   event_source_arn = aws_sqs_queue.main.arn
   function_name    = aws_lambda_function.lambda_notificaciones.arn
   batch_size       = 5
+}
+
+# ----------------------------------------------------
+# 3. RETENCIÓN DE LOGS EN CLOUDWATCH (RNF-18: >= 30 días)
+# ----------------------------------------------------
+resource "aws_cloudwatch_log_group" "lambda_logs" {
+  for_each = toset([
+    "LambdaReservas",
+    "LambdaInstructor",
+    "LambdaProgreso",
+    "LambdaSimulacro",
+    "LambdaEstudiante",
+    "LambdaVehiculo",
+    "LambdaNotificaciones"
+  ])
+
+  name              = "/aws/lambda/${each.key}"
+  retention_in_days = 30
+
+  tags = {
+    Component = each.key
+  }
 }
