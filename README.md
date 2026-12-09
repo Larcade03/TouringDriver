@@ -51,7 +51,7 @@ El diseño arquitectónico ayuda a mitigar riesgos críticos en torno a **dos at
 
 ---
 
-# Diagrama de Arquitectura 
+# Diagrama de Arquitectura del Proyecto 
 
 ![Diagrama de Arquitectura AWS](DIAGRAMA.png)
 
