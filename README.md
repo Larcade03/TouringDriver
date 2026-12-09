@@ -51,6 +51,12 @@ El diseño arquitectónico ayuda a mitigar riesgos críticos en torno a **dos at
 
 ---
 
+# Diagrama de Arquitectura y Justificación Multi-AZ
+
+![Diagrama de Arquitectura AWS](DIAGRAMA.png)
+
+---
+
 ## Estructura del Repositorio
 
 ```text
