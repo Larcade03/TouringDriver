@@ -1,6 +1,6 @@
 # Plataforma Touring Driver — Sistema Web e Infraestructura como Código (IaC)
 
-## Descripción General
+## Descripción General del Proyecto
 
 Este sistema está diseñado para gestionar reservas de clases prácticas, horarios de instructores, disponibilidad de vehículos, expedientes médicos y simulacros de examen dentro de la Escuela de Conductores **Touring Driver**. Su objetivo es digitalizar y ordenar el control académico y operativo, asegurando alta disponibilidad, escalabilidad y seguridad.
 
