@@ -38,6 +38,19 @@ Se implementó una arquitectura **serverless y modular** sobre AWS (región `us-
 
 ---
 
+## Atributos de Calidad Priorizados
+
+El diseño arquitectónico ayuda a mitigar riesgos críticos en torno a **dos atributos de calidad principales**:
+
+1. **Disponibilidad y Tolerancia a Fallos**
+   - **Riesgo mitigado:** Caída del sistema en horas pico de reserva o pérdida de confirmaciones de matrícula por fallos en el proveedor de correo.
+   - **Mecanismo en AWS:** Operación redundante en dos Zonas de Disponibilidad (`AZ-a` y `AZ-b`) con **RDS Multi-AZ Standby**, 6 funciones **Lambda** aisladas por dominio, **RDS Proxy** para evitar agotamiento de conexiones en PostgreSQL y **SQS + DLQ** con 3 reintentos automáticos.
+2. **Seguridad y Confidencialidad**
+   - **Riesgo mitigado:** Filtración de expedientes médicos, DNI o licencias, así como ataques web (inyección SQL, XSS, fuerza bruta).
+   - **Mecanismo en AWS:** Defensa en profundidad mediante **AWS WAFv2** en el borde, **CloudFront** forzando HTTPS, buckets **S3** privados con **Origin Access Control (OAC)**, validación **JWT** por grupos RBAC en **Cognito/API Gateway**, base de datos en subredes privadas aisladas y cifrado en reposo en S3, RDS, SQS, SNS y Secrets Manager.
+
+---
+
 ## Estructura del Repositorio
 
 ```text
