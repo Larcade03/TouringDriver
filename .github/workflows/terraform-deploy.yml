@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - development
-      - main
     paths:
       - "infra/**"
       - ".github/workflows/terraform-deploy.yml"
