@@ -2,7 +2,8 @@
 
 ## Descripción General del Proyecto
 
-Este sistema está diseñado para gestionar reservas de clases prácticas, horarios de instructores, disponibilidad de vehículos, expedientes médicos y simulacros de examen dentro de la Escuela de Conductores **Touring Driver**. Su objetivo es digitalizar y ordenar el control académico y operativo, asegurando alta disponibilidad, escalabilidad y seguridad.
+
+Este sistema está diseñado para gestionar reservas de clases prácticas, horarios de instructores, disponibilidad de vehículos, expedientes médicos y simulacros de examen dentro de la Escuela de Conductores **Touring Driver**. Tiene como objetivo  digitalizar y ordenar el control académico y operativo, asegurando una alta disponibilidad, escalabilidad y seguridad.
 
 Los actores principales son:
 
@@ -14,7 +15,7 @@ Los actores principales son:
 
 ## Contexto y Problemática
 
-La gestión tradicional presentaba desafíos que limitaban el rendimiento y la confiabilidad del servicio:
+La gestión tradicional utilizada actualmente en la Escuela de Conductores **Touring Driver** presentaba desafíos que limitaban el rendimiento y la confiabilidad del servicio:
 
 * **Gestión manual y turnos cruzados:** Reservas coordinadas sin validar en tiempo real la disponibilidad simultánea de instructor y vehículo.
 * **Falta de seguridad y control de acceso:** Ausencia de autenticación robusta por roles y riesgo sobre expedientes médicos y documentos de identidad.
