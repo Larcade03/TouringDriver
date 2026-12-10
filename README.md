@@ -1,4 +1,4 @@
-# Plataforma Touring Driver — Sistema Web e Infraestructura como Código (IaC)
+# Plataforma Touring Driver — Infraestructura como Código (IaC)
 
 ## Descripción General del Proyecto
 
