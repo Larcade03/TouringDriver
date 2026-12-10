@@ -1,4 +1,4 @@
-# Plataforma Touring Driver — Sistema Web e Infraestructura como Código (IaC)
+# Plataforma Touring Driver — Infraestructura como Código (IaC)
 
 ## Descripción General del Proyecto
 
@@ -51,7 +51,7 @@ El diseño arquitectónico ayuda a mitigar riesgos críticos en torno a **dos at
 
 ---
 
-# Diagrama de Arquitectura y Justificación Multi-AZ
+# Diagrama de Arquitectura del Proyecto 
 
 ![Diagrama de Arquitectura AWS](DIAGRAMA.png)
 
